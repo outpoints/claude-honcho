@@ -84,7 +84,8 @@ jobs:
 
       - name: Validate staged plugin
         run: |
-          npm install -g @anthropic-ai/claude-code@2.1.292
+          npm install -g @anthropic-ai/claude-code@2.1.325
+          claude --version
           claude plugin validate .stage --strict
 
       - name: Smoke test bundled entry points

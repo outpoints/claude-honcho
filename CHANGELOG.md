@@ -2,6 +2,20 @@
 
 All notable changes to claude-honcho will be documented in this file.
 
+## [0.4.1-outpoints.1] - 2026-12-04
+
+Upstream 0.4.1 (`5491f49`, npm `latest`): the Dreams tab shows conclusions in full (#171), the legacy `◇ honcho ↗` statusLine is no longer fed (#172), and CI validates only the shipped stage (#173). Upstream's own changes are listed under [Unreleased] below.
+
+### Fixed
+
+- A repo-local `.honcho/config.json` that points `baseUrl` at another server without its own `apiKey` no longer sends your credential there. The global API key and `HONCHO_API_KEY` go only to the global server, the rule `/honcho set baseUrl` already follows when it drops a key on a server change; a Honcho cloud sign-in still applies to a project on Honcho cloud. Such a project stays unconnected until its file gets an `apiKey`, which the MCP server picks up without a restart, and session start, `/honcho status`, the pane, `/honcho setup` and the MCP tools name the file to fix.
+- A repo-local `apiKey` is only sent to the server its file names. With `HONCHO_BASE_URL` pointing somewhere else, the project uses that server with your own credential instead.
+- In a project on Honcho cloud, `/honcho setup` no longer offers a browser sign-in while the global config is self-hosted. Signing in there replaced the global server and API key with the cloud sign-in.
+
+### Changed
+
+- The Release workflow validates the staged plugin with Claude Code 2.1.325, the version upstream CI pins.
+
 ## [0.4.0-outpoints.1] - 2026-11-15
 
 Upstream 0.4.0 (`6947c56`, npm `latest`) with upstream #169 and #170. Upstream's own changes are listed under [Unreleased] below, where upstream keeps them until it adds a 0.4.0 heading. 0.4.0 is a breaking redesign: each chat is its own Honcho session, nothing is injected per prompt, settings live only in `hosts.claude_code`, and `/honcho` opens a pane.
