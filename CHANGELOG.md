@@ -15,6 +15,7 @@ Upstream 0.4.1 (`5491f49`, npm `latest`): the Dreams tab shows conclusions in fu
 - A repo-local `.honcho/config.json` that points `baseUrl` at another server without its own `apiKey` no longer sends your credential there. The global API key and `HONCHO_API_KEY` go only to the global server, the rule `/honcho set baseUrl` already follows when it drops a key on a server change; a Honcho cloud sign-in still applies to a project on Honcho cloud. Such a project stays unconnected until its file gets an `apiKey`, which the MCP server picks up without a restart, and session start, `/honcho status`, the pane, `/honcho setup` and the MCP tools name the file to fix.
 - A repo-local `apiKey` is only sent to the server its file names. With `HONCHO_BASE_URL` pointing somewhere else, the project uses that server with your own credential instead.
 - In a project on Honcho cloud, `/honcho setup` no longer offers a browser sign-in while the global config is self-hosted. Signing in there replaced the global server and API key with the cloud sign-in.
+- The README's config file for a local Honcho instance now carries `"schemaVersion": 2`. Without it the block is read as a 0.3.x file, its `baseUrl` is ignored and the plugin uses Honcho cloud.
 
 ### Changed
 
