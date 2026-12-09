@@ -2,6 +2,12 @@
 
 All notable changes to claude-honcho will be documented in this file.
 
+## [0.4.1-outpoints.2] - 2026-12-09
+
+### Added
+
+- `sessionStrategy` in the `claude_code` block of `~/.honcho/config.json` names shared sessions again, in every project: `"per-repo"` gives each git repository one session named after its folder, `"per-directory"` one per working directory. Unset, each chat keeps its own session. 0.3.x had this setting and 0.4.0 removed it; a value left in the block by 0.3.x now takes effect again instead of being deleted at session start. A project's `.honcho/config.json` still decides for its own tree, and one that sets no session of its own follows the global strategy. `/honcho import` routes old chats the same way. Names are used as written: the 0.3.x peer-name prefix (`alice-myrepo`) is not added.
+
 ## [0.4.1-outpoints.1] - 2026-12-09
 
 Upstream 0.4.1 (`5491f49`, npm `latest`): the Dreams tab shows conclusions in full (#171), the legacy `◇ honcho ↗` statusLine is no longer fed (#172), and CI validates only the shipped stage (#173). Upstream's own changes are listed under [Unreleased] below.

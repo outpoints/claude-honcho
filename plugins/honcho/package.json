@@ -1,6 +1,6 @@
 {
   "name": "claude-honcho",
-  "version": "0.4.1-outpoints.1",
+  "version": "0.4.1-outpoints.2",
   "description": "Persistent memory for Claude Code sessions using Honcho by Plastic Labs",
   "type": "module",
   "keywords": [
