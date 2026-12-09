@@ -2,7 +2,7 @@
 
 All notable changes to claude-honcho will be documented in this file.
 
-## [0.4.1-outpoints.1] - 2026-12-04
+## [0.4.1-outpoints.1] - 2026-12-09
 
 Upstream 0.4.1 (`5491f49`, npm `latest`): the Dreams tab shows conclusions in full (#171), the legacy `◇ honcho ↗` statusLine is no longer fed (#172), and CI validates only the shipped stage (#173). Upstream's own changes are listed under [Unreleased] below.
 
