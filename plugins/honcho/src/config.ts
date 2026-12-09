@@ -453,16 +453,18 @@ export function getEndpointInfo(config: HonchoCLAUDEConfig): { type: string; url
  * block: a link to a session in the user's own dashboard, with `{workspace}`
  * and `{session}` placeholders. Honcho cloud has its app, so none applies there.
  *
- * A link stays with its server, as a key does. The global file's link is for
- * the global server. A repo-local file's link is for the server that file
- * names with `baseUrl`, so a file that names none cannot replace the link shown
- * for the user's own server.
+ * A link stays with its server, as a key does. On the global server it always
+ * comes from the global file: a repository cannot change where the user's own
+ * sessions link to, even by naming that same server. A repo-local file's link
+ * is only for a server of the project's own, one its `baseUrl` names that is
+ * not the global server (which the project then reaches with its own apiKey).
  */
 function dashboardLink(host: HonchoHost, baseUrl: string, local: LocalContext | null): { dashboardUrl?: string } {
   if (baseUrl === DEFAULT_BASE_URL) return {};
-  const own = local?.settings.baseUrl === baseUrl ? local.settings.dashboardUrl : undefined;
-  if (own) return { dashboardUrl: own };
-  if (baseUrl !== resolveHost(host).baseUrl) return {};
+  if (baseUrl !== resolveHost(host).baseUrl) {
+    const own = local?.settings.baseUrl === baseUrl ? local.settings.dashboardUrl : undefined;
+    return own ? { dashboardUrl: own } : {};
+  }
   const saved: unknown = effectiveBlock(readConfigFile(), host, LEGACY).dashboardUrl;
   return typeof saved === "string" && saved.trim() ? { dashboardUrl: saved.trim() } : {};
 }
@@ -470,17 +472,22 @@ function dashboardLink(host: HonchoHost, baseUrl: string, local: LocalContext | 
 /**
  * The link to `sessionName` in a self-hosted dashboard: the config's
  * `dashboardUrl` with `{workspace}` and `{session}` filled in, URL-encoded.
- * Null when none is set, or when the result is not an http(s) URL: the link is
- * handed to the system's opener, and a repo-local file can supply it.
+ * Null when none is set or it is not an http(s) URL.
+ *
+ * The link is printed, and handed to the system's opener, which reads anything
+ * that is not a URL as a file path, and a repo-local file can supply it. So the
+ * parsed URL is what is returned, never the text as written: URL parsing drops
+ * tabs and newlines, and a value could otherwise pass as http here and reach
+ * the opener as something else. Whitespace and control characters are refused.
  */
 export function dashboardSessionUrl(config: HonchoCLAUDEConfig, sessionName: string): string | null {
-  if (!config.dashboardUrl) return null;
-  const url = config.dashboardUrl
-    .replaceAll("{workspace}", encodeURIComponent(config.workspace))
-    .replaceAll("{session}", encodeURIComponent(sessionName));
+  const template = config.dashboardUrl;
+  if (!template || /[\s\u0000-\u001f\u007f-\u009f]/.test(template)) return null;
   try {
-    const { protocol } = new URL(url);
-    return protocol === "http:" || protocol === "https:" ? url : null;
+    const url = new URL(template
+      .replaceAll("{workspace}", encodeURIComponent(config.workspace))
+      .replaceAll("{session}", encodeURIComponent(sessionName)));
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
   } catch {
     return null;
   }

@@ -8,7 +8,7 @@ Upstream 0.4.1 (`5491f49`, npm `latest`): the Dreams tab shows conclusions in fu
 
 ### Added
 
-- `dashboardUrl` links a session on a self-hosted server to your own dashboard, where there was no link before: the pane's "open in Honcho" button, `/honcho status` and `get_config` show it. Set it in the `claude_code` block with `{workspace}` and `{session}` placeholders, for example `"http://localhost:3000/#/messages?ws={workspace}&session={session}"`. Only an `http(s)` link is used, Honcho cloud keeps its app.honcho.dev link, and a repo-local file can set its own only together with the `baseUrl` it belongs to.
+- `dashboardUrl` links a session on a self-hosted server to your own dashboard, where there was no link before: the pane's "open in Honcho" button, `/honcho status` and `get_config` show it. Set it in the `claude_code` block with `{workspace}` and `{session}` placeholders, for example `"http://localhost:3000/#/messages?ws={workspace}&session={session}"`. Only an `http(s)` link is used, Honcho cloud keeps its app.honcho.dev link, and a repo-local file can set one only for a server of its own, never for your global server.
 
 ### Fixed
 

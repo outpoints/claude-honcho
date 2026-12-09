@@ -199,7 +199,7 @@ A repository can hold its own `.honcho/config.json` to change the settings for e
 | Field | Effect |
 | --- | --- |
 | `workspace`, `peerName`, `aiPeer`, `baseUrl`, `apiKey` | Replace the global setting for this project. Set `apiKey` only for a different server, and keep that file out of git (add `.honcho/` to `.gitignore`). |
-| `dashboardUrl` | The session link for the server this file names with `baseUrl` (see [Linking your own dashboard](#linking-your-own-dashboard)). Ignored when the file sets no `baseUrl`. |
+| `dashboardUrl` | The session link for a server of the project's own (see [Linking your own dashboard](#linking-your-own-dashboard)). Ignored unless the file's `baseUrl` names a server other than your global one. |
 | `sessionName` | Every chat in the project writes to this one session instead of its own. |
 | `sessionStrategy` | `"per-repo"`: one session per git repository under the project, named after its directory. `"per-directory"`: one session named after the project root. |
 | `splitSubmodules` | `true`: a git repository nested inside the project (a submodule) gets its own repo scope, and its own session under `"per-directory"`. |
@@ -380,9 +380,9 @@ On Honcho cloud a session links to app.honcho.dev. A self-hosted server has no l
 }
 ```
 
-The pane's "open in Honcho" button, `/honcho status` and `get_config` then show that link. Both names are URL-encoded, a link without placeholders opens as written, and only an `http://` or `https://` link is used. Honcho cloud keeps its own link.
+The pane's "open in Honcho" button, `/honcho status` and `get_config` then show that link. Both names are URL-encoded, and a link without placeholders opens as it is. Only an `http://` or `https://` link is used, and one with spaces or control characters in it is not. Honcho cloud keeps its own link.
 
-A link stays with its server, like a key. The one in `~/.honcho/config.json` is used on the global server. A project's `.honcho/config.json` can set its own only together with the `baseUrl` it belongs to; without a `baseUrl` in that file its `dashboardUrl` is ignored.
+A link stays with its server, like a key. On your global server it always comes from `~/.honcho/config.json`. A project's `.honcho/config.json` can set one only for a server of its own, a `baseUrl` other than your global server; anywhere else its `dashboardUrl` is ignored, so a repository cannot change where your own sessions link to.
 
 ### Temporarily disabling memory
 

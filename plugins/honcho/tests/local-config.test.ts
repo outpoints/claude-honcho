@@ -563,9 +563,44 @@ describe("a self-hosted dashboard link", () => {
     expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://dash.lan:3000/#/messages?ws=global-ws&session=s1");
     delete process.env.HONCHO_BASE_URL;
 
-    // A repo file that names no server cannot replace the link for the user's own server.
-    setLocalConfigContext(project("no-server", { workspace: "w", dashboardUrl: "https://elsewhere.example/?s={session}" }), HOST);
-    expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://dash.lan:3000/#/messages?ws=w&session=s1");
+    // On the user's own server the link always comes from the global file: a repo file cannot
+    // replace it, whether it names no server or names that same server.
+    for (const baseUrl of [undefined, "http://honcho.lan:8000", "http://HONCHO.lan:8000/"]) {
+      setLocalConfigContext(project("same-server", { baseUrl, workspace: "w", dashboardUrl: "https://elsewhere.example/?s={session}" }), HOST);
+      expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://dash.lan:3000/#/messages?ws=w&session=s1");
+    }
+    // And with no global link there is none to replace.
+    globalBlock({});
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBeNull();
+  });
+
+  test("the link returned is the parsed URL, and one with whitespace or control characters is refused", () => {
+    // What is checked is what is opened: the parser's own form, never the text as written.
+    for (const [written, link] of [
+      ["http://dash.lan:3000", "http://dash.lan:3000/"],
+      ["HTTP://Dash.LAN:3000/s?id={session}", "http://dash.lan:3000/s?id=s1"],
+      ["http:\\\\dash.lan\\{session}", "http://dash.lan/s1"],
+      ["http://dash.lan:3000/#/caf\u00e9/{session}", "http://dash.lan:3000/#/caf%C3%A9/s1"],
+    ] as const) {
+      globalBlock({ dashboardUrl: written });
+      expect(honchoSessionUrl(loadConfig()!, "s1")).toBe(link);
+    }
+    // URL parsing drops tabs and newlines silently, so "h\tttp://…" would pass as http
+    // while the opener is handed a string that is not a URL at all.
+    for (const bad of [
+      "h\tttp://dash.lan:3000/{session}",
+      "http://dash.lan:3000/\n{session}",
+      "http://dash.lan:3000/ {session}",
+      "http://dash.lan:3000/\u001b[2J{session}",
+      "http://dash.lan:3000/\u009b2J{session}",
+      "http://dash.lan:3000/\u007f{session}",
+    ]) {
+      globalBlock({ dashboardUrl: bad });
+      expect(honchoSessionUrl(loadConfig()!, "s1")).toBeNull();
+    }
+    // Spaces around the whole value are only trimmed.
+    globalBlock({ dashboardUrl: "  http://dash.lan:3000/{session}\n" });
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://dash.lan:3000/s1");
   });
 
   test("a dashboardUrl that is not an http(s) link gives no link", () => {
@@ -591,10 +626,10 @@ describe("a self-hosted dashboard link", () => {
 
   test("saving a setting keeps the global link and never writes a repo-local one", async () => {
     globalBlock({ dashboardUrl: LINK });
-    setLocalConfigContext(project("own", { baseUrl: "http://honcho.lan:8000", dashboardUrl: "https://own.lan/{session}" }), HOST);
+    setLocalConfigContext(project("own", { baseUrl: "http://team.lan:8000", apiKey: "team-key", dashboardUrl: "https://own.lan/{session}" }), HOST);
     const config = loadConfig()!;
     expect(honchoSessionUrl(config, "s1")).toBe("https://own.lan/s1");
     await saveConfig({ ...config, peerName: "bob" }, "peerName");
-    expect(globalFile().hosts.claude_code).toMatchObject({ peerName: "bob", dashboardUrl: LINK });
+    expect(globalFile().hosts.claude_code).toMatchObject({ peerName: "bob", baseUrl: "http://honcho.lan:8000", dashboardUrl: LINK });
   });
 });

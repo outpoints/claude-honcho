@@ -26,7 +26,7 @@ export interface LocalSettings {
   aiPeer?: string;
   baseUrl?: string;
   apiKey?: string;
-  /** Link to a session in the dashboard of the server this file names with `baseUrl` (see dashboardLink in config.ts). */
+  /** Link to a session in the dashboard of a server of this project's own: `baseUrl` here, not the global server (see dashboardLink in config.ts). */
   dashboardUrl?: string;
   /** Put every chat under this project into one Honcho session with this name. */
   sessionName?: string;
