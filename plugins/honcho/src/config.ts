@@ -124,6 +124,8 @@ export interface HonchoCLAUDEConfig {
   aiPeer: string;
   /** Honcho API origin (Honcho cloud unless the host block sets baseUrl) */
   baseUrl: string;
+  /** Link to a session in a self-hosted dashboard, set only off Honcho cloud (see dashboardLink). */
+  dashboardUrl?: string;
   /** Set when a repo-local .honcho/config.json overlaid this config (see local-config.ts). */
   localConfig?: {
     path: string;
@@ -258,6 +260,7 @@ export function loadGlobalConfig(host: HonchoHost = getDetectedHost()): HonchoCL
     workspace: cfg.workspace,
     aiPeer: cfg.aiPeer,
     baseUrl: cfg.baseUrl,
+    ...dashboardLink(host, cfg.baseUrl, null),
   };
 }
 
@@ -441,6 +444,49 @@ export function getEndpointInfo(config: HonchoCLAUDEConfig): { type: string; url
 }
 
 // ============================================
+// Self-hosted dashboard link
+// ============================================
+
+/**
+ * `{ dashboardUrl }` for the server at `baseUrl`, or `{}` so a config without
+ * one is exactly what it was. The setting is `dashboardUrl` in this host's
+ * block: a link to a session in the user's own dashboard, with `{workspace}`
+ * and `{session}` placeholders. Honcho cloud has its app, so none applies there.
+ *
+ * A link stays with its server, as a key does. The global file's link is for
+ * the global server. A repo-local file's link is for the server that file
+ * names with `baseUrl`, so a file that names none cannot replace the link shown
+ * for the user's own server.
+ */
+function dashboardLink(host: HonchoHost, baseUrl: string, local: LocalContext | null): { dashboardUrl?: string } {
+  if (baseUrl === DEFAULT_BASE_URL) return {};
+  const own = local?.settings.baseUrl === baseUrl ? local.settings.dashboardUrl : undefined;
+  if (own) return { dashboardUrl: own };
+  if (baseUrl !== resolveHost(host).baseUrl) return {};
+  const saved: unknown = effectiveBlock(readConfigFile(), host, LEGACY).dashboardUrl;
+  return typeof saved === "string" && saved.trim() ? { dashboardUrl: saved.trim() } : {};
+}
+
+/**
+ * The link to `sessionName` in a self-hosted dashboard: the config's
+ * `dashboardUrl` with `{workspace}` and `{session}` filled in, URL-encoded.
+ * Null when none is set, or when the result is not an http(s) URL: the link is
+ * handed to the system's opener, and a repo-local file can supply it.
+ */
+export function dashboardSessionUrl(config: HonchoCLAUDEConfig, sessionName: string): string | null {
+  if (!config.dashboardUrl) return null;
+  const url = config.dashboardUrl
+    .replaceAll("{workspace}", encodeURIComponent(config.workspace))
+    .replaceAll("{session}", encodeURIComponent(sessionName));
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "http:" || protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+// ============================================
 // Repo-local config overlay (see local-config.ts)
 // ============================================
 
@@ -509,6 +555,7 @@ function loadLocalConfig(host: HonchoHost, local: LocalContext): HonchoCLAUDECon
     apiKey: token,
     auth: { ...authState, host },
     ...settings,
+    ...dashboardLink(host, settings.baseUrl, local),
     localConfig: { path: local.path, credential: !!ownKey },
   };
 }

@@ -6,7 +6,7 @@ import { join } from "path";
 import { Readable } from "stream";
 import {
   getChatSessionName, getConfiguredOrigin, getLocalCredentialNotice, getLocalOverrides, getSessionName, isHonchoEnabled,
-  isMessageSavingEnabled, loadConfig, loadGlobalConfig, refreshCredential, saveConfig, describeAuth,
+  isMessageSavingEnabled, loadConfig, loadGlobalConfig, migrateConfig, refreshCredential, saveConfig, describeAuth,
 } from "../src/config";
 import { findLocalConfigDir, getLocalContext, readLocalSettings, setLocalConfigContext } from "../src/local-config";
 import { getSessionScopes } from "../src/git";
@@ -14,6 +14,7 @@ import { groupIntoSessions, type ImportTarget } from "../src/skills/backfill";
 import { run as runPane } from "../src/skills/pane";
 import { state as setupState } from "../src/skills/setup";
 import { transcriptCwd } from "../src/skills/transcript-parse";
+import { honchoSessionUrl } from "../src/styles";
 
 const HOST = "claude_code";
 const machine = hostname().split(".")[0].toLowerCase().replace(/[^a-z0-9-_]/g, "-");
@@ -397,6 +398,23 @@ describe("the MCP server under a repo-local config", () => {
       mcp.stop();
     }
   });
+
+  test("get_config links the session in a self-hosted dashboard", async () => {
+    writeJson(process.env.HONCHO_CONFIG_PATH!, {
+      hosts: { claude_code: {
+        apiKey: "global-key", peerName: "alice", baseUrl: "http://honcho.lan:8000", schemaVersion: 2,
+        dashboardUrl: "http://dash.lan:3000/#/messages?ws={workspace}&session={session}",
+      } },
+    });
+    process.env.CLAUDE_CODE_SESSION_ID = "chat-1";
+    const mcp = await mcpServer(project("proj", { workspace: "proj-ws" }));
+    try {
+      expect(JSON.parse((await mcp.call("get_config")).text).current.sessionUrl)
+        .toBe("http://dash.lan:3000/#/messages?ws=proj-ws&session=chat-1");
+    } finally {
+      mcp.stop();
+    }
+  });
 });
 
 describe("sessions and scopes under a repo-local config", () => {
@@ -475,5 +493,108 @@ describe("importing under repo-local configs", () => {
     const a = transcript("g", "chat-a", "/work/app", "first");
     const { groups } = groupIntoSessions([{ path: a, mtimeMs: 1 }]);
     expect([...groups.keys()]).toEqual(["chat-a"]);
+  });
+});
+
+describe("a self-hosted dashboard link", () => {
+  const LINK = "http://dash.lan:3000/#/messages?ws={workspace}&session={session}";
+  const globalFile = () => JSON.parse(readFileSync(process.env.HONCHO_CONFIG_PATH!, "utf-8"));
+  /** The global config of every test here, plus `extra` in its host block. */
+  function globalBlock(extra: Record<string, unknown>) {
+    writeJson(process.env.HONCHO_CONFIG_PATH!, {
+      hosts: { claude_code: { apiKey: "global-key", peerName: "alice", workspace: "global-ws", baseUrl: "http://honcho.lan:8000", schemaVersion: 2, ...extra } },
+    });
+  }
+
+  test("without dashboardUrl a self-hosted server has no session link, as before", () => {
+    const config = loadConfig()!;
+    expect(Object.keys(config)).not.toContain("dashboardUrl");
+    expect(honchoSessionUrl(config, "s1")).toBeNull();
+    setLocalConfigContext(project("proj", { workspace: "w" }), HOST);
+    expect(Object.keys(loadConfig()!)).not.toContain("dashboardUrl");
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBeNull();
+  });
+
+  test("dashboardUrl in the global config links a session, with the workspace and session encoded", () => {
+    globalBlock({ dashboardUrl: LINK });
+    expect(honchoSessionUrl(loadConfig()!, "chat 1/a")).toBe("http://dash.lan:3000/#/messages?ws=global-ws&session=chat%201%2Fa");
+    // A project that only changes the workspace is still on the global server.
+    setLocalConfigContext(project("proj", { workspace: "proj ws" }), HOST);
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://dash.lan:3000/#/messages?ws=proj%20ws&session=s1");
+  });
+
+  test("the README's self-hosted block resolves as documented", () => {
+    writeJson(process.env.HONCHO_CONFIG_PATH!, {
+      hosts: { claude_code: { baseUrl: "http://localhost:8000", dashboardUrl: "http://localhost:3000/#/messages?ws={workspace}&session={session}", schemaVersion: 2 } },
+    });
+    expect(getConfiguredOrigin()).toBe("http://localhost:8000");
+    process.env.HONCHO_API_KEY = "env-key";
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://localhost:3000/#/messages?ws=claude_code&session=s1");
+  });
+
+  test("a link without placeholders opens as written", () => {
+    globalBlock({ dashboardUrl: "http://dash.lan:3000/" });
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://dash.lan:3000/");
+  });
+
+  test("Honcho cloud keeps its own app link", () => {
+    writeJson(process.env.HONCHO_CONFIG_PATH!, {
+      hosts: { claude_code: { apiKey: "k", peerName: "alice", workspace: "ws", dashboardUrl: LINK, schemaVersion: 2 } },
+    });
+    const config = loadConfig()!;
+    expect(Object.keys(config)).not.toContain("dashboardUrl");
+    expect(honchoSessionUrl(config, "s1")).toBe("https://app.honcho.dev/explore?workspace=ws&view=sessions&session=s1");
+  });
+
+  test("a link stays with its server", () => {
+    globalBlock({ dashboardUrl: LINK });
+    // Another server without a link of its own: the global dashboard does not show its sessions.
+    setLocalConfigContext(project("other", { baseUrl: "http://team.lan:8000", apiKey: "team-key" }), HOST);
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBeNull();
+
+    // The repo file's link is for the server that file names.
+    const own = project("own", { baseUrl: "http://team.lan:8000", apiKey: "team-key", dashboardUrl: "https://team.lan/s/{session}" });
+    setLocalConfigContext(own, HOST);
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("https://team.lan/s/s1");
+
+    // HONCHO_BASE_URL elsewhere: the project runs on the global server, so the repo's link is unused.
+    process.env.HONCHO_BASE_URL = "http://honcho.lan:8000";
+    setLocalConfigContext(own, HOST);
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://dash.lan:3000/#/messages?ws=global-ws&session=s1");
+    delete process.env.HONCHO_BASE_URL;
+
+    // A repo file that names no server cannot replace the link for the user's own server.
+    setLocalConfigContext(project("no-server", { workspace: "w", dashboardUrl: "https://elsewhere.example/?s={session}" }), HOST);
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://dash.lan:3000/#/messages?ws=w&session=s1");
+  });
+
+  test("a dashboardUrl that is not an http(s) link gives no link", () => {
+    for (const bad of ["file:///etc/passwd?{session}", "javascript:alert('{session}')", "dash.lan:3000/{session}", "not a link", "   ", 42, { url: LINK }]) {
+      globalBlock({ dashboardUrl: bad });
+      expect(honchoSessionUrl(loadConfig()!, "s1")).toBeNull();
+    }
+    // Values are encoded, so a session name cannot supply the scheme.
+    globalBlock({ dashboardUrl: "{session}" });
+    expect(honchoSessionUrl(loadConfig()!, "https://elsewhere.example/")).toBeNull();
+  });
+
+  test("the 0.3.x global layout takes the link from its host block and keeps it through migration", async () => {
+    writeJson(process.env.HONCHO_CONFIG_PATH!, {
+      apiKey: "old-key", peerName: "alice", endpoint: { baseUrl: "http://honcho.lan:8000" },
+      hosts: { claude_code: { workspace: "ws", sessionStrategy: "per-directory", dashboardUrl: LINK } },
+    });
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://dash.lan:3000/#/messages?ws=ws&session=s1");
+    await migrateConfig();
+    expect(globalFile().hosts.claude_code).toMatchObject({ baseUrl: "http://honcho.lan:8000", schemaVersion: 2, dashboardUrl: LINK });
+    expect(honchoSessionUrl(loadConfig()!, "s1")).toBe("http://dash.lan:3000/#/messages?ws=ws&session=s1");
+  });
+
+  test("saving a setting keeps the global link and never writes a repo-local one", async () => {
+    globalBlock({ dashboardUrl: LINK });
+    setLocalConfigContext(project("own", { baseUrl: "http://honcho.lan:8000", dashboardUrl: "https://own.lan/{session}" }), HOST);
+    const config = loadConfig()!;
+    expect(honchoSessionUrl(config, "s1")).toBe("https://own.lan/s1");
+    await saveConfig({ ...config, peerName: "bob" }, "peerName");
+    expect(globalFile().hosts.claude_code).toMatchObject({ peerName: "bob", dashboardUrl: LINK });
   });
 });

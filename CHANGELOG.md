@@ -6,6 +6,10 @@ All notable changes to claude-honcho will be documented in this file.
 
 Upstream 0.4.1 (`5491f49`, npm `latest`): the Dreams tab shows conclusions in full (#171), the legacy `◇ honcho ↗` statusLine is no longer fed (#172), and CI validates only the shipped stage (#173). Upstream's own changes are listed under [Unreleased] below.
 
+### Added
+
+- `dashboardUrl` links a session on a self-hosted server to your own dashboard, where there was no link before: the pane's "open in Honcho" button, `/honcho status` and `get_config` show it. Set it in the `claude_code` block with `{workspace}` and `{session}` placeholders, for example `"http://localhost:3000/#/messages?ws={workspace}&session={session}"`. Only an `http(s)` link is used, Honcho cloud keeps its app.honcho.dev link, and a repo-local file can set its own only together with the `baseUrl` it belongs to.
+
 ### Fixed
 
 - A repo-local `.honcho/config.json` that points `baseUrl` at another server without its own `apiKey` no longer sends your credential there. The global API key and `HONCHO_API_KEY` go only to the global server, the rule `/honcho set baseUrl` already follows when it drops a key on a server change; a Honcho cloud sign-in still applies to a project on Honcho cloud. Such a project stays unconnected until its file gets an `apiKey`, which the MCP server picks up without a restart, and session start, `/honcho status`, the pane, `/honcho setup` and the MCP tools name the file to fix.
