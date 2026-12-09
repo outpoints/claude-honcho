@@ -2,6 +2,12 @@
 
 All notable changes to claude-honcho will be documented in this file.
 
+## [0.4.1-outpoints.3] - 2026-12-09
+
+### Fixed
+
+- A chat that comes to write to a shared session it never joined now joins it with its scopes right away. That happens when `sessionStrategy` or a project's `sessionName` changes while a chat is open, and when a chat under `"per-repo"` moves to another repository. Such a session was created without scopes and stayed outside its repository and machine scopes until the next new chat started there. A resumed chat now joins the session it writes to, and a chat joins a shared session before its first message in it; only the scopes a session is missing are sent, so nothing is queued twice. Chats with their own session behave as before.
+
 ## [0.4.1-outpoints.2] - 2026-12-09
 
 ### Added
